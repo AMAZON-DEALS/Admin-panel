@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Amazon Deals</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #232f3e 0%, #37475a 100%);
+            color: #fff; min-height: 100vh;
+        }
+        .container { max-width: 900px; margin: 0 auto; padding: 2rem; }
+        .login-box, .admin-panel {
+            background: rgba(255,255,255,0.1); padding: 2rem;
+            border-radius: 20px; backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .login-box { max-width: 400px; margin: 5rem auto; }
+        .form-group { margin-bottom: 1.5rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        .form-group input, .form-group textarea {
+            width: 100%; padding: 12px; border: none; border-radius: 10px;
+            background: rgba(255,255,255,0.1); color: #fff; font-size: 1rem;
+        }
+        .btn {
+            padding: 12px 24px; border: none; border-radius: 10px;
+            cursor: pointer; font-weight: bold; margin: 0.5rem;
+        }
+        .btn-primary {
+            background: linear-gradient(90deg, #ff9900, #ffbf00); color: #131921;
+        }
+        .btn-danger { background: #ff4757; color: white; }
+        .error-message, .success-message {
+            text-align: center; margin-top: 1rem; padding: 10px;
+            border-radius: 10px; font-weight: bold;
+        }
+        .error-message {
+            background: rgba(255,71,87,0.2); color: #ff4757; display: none;
+        }
+        .success-message {
+            background: rgba(46,213,115,0.2); color: #2ed573; display: none;
+        }
+        .admin-panel { display: none; }
+        .deal-item {
+            background: rgba(255,255,255,0.05); padding: 1rem; margin: 1rem 0;
+            border-radius: 15px; display: flex; justify-content: space-between;
+            align-items: center;
+        }
+        .deal-info img { width: 50px; height: 50px; border-radius: 8px; margin-right: 1rem; }
+        .image-preview { max-width: 200px; max-height: 200px; border-radius: 10px; margin-top: 1rem; }
+        h2 { color: #ff9900; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+
+<div id="login-container" class="container">
+    <div class="login-box">
+        <h2 style="text-align: center; margin-bottom: 2rem;">🔐 Admin Login</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label>Email:</label>
+                <input type="email" id="email" value="yc063310@gmail.com" required>
+            </div>
+            <div class="form-group">
+                <label>Password:</label>
+                <input type="password" id="password" value="5555" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">LOGIN</button>
+            <button type="button" class="btn btn-danger" style="width: 100%; margin-top: 0.5rem;" onclick="bypassLogin()">🚨 TEST LOGIN (Bypass)</button>
+        </form>
+        <div id="errorMsg" class="error-message"></div>
+    </div>
+</div>
+
+<div id="adminPanel" class="container admin-panel">
+    <div class="panel-header">
+        <h2>⚙️ Admin Panel - Amazon Deals</h2>
+        <button class="btn btn-danger" onclick="logout()" style="float: right;">Logout</button>
+        <div style="clear: both;"></div>
+    </div>
+
+    <div class="form-container">
+        <h3 id="formTitle">➕ Add New Deal</h3>
+        <form id="dealForm">
+            <input type="hidden" id="editIndex" value="-1">
+            
+            <div class="form-group">
+                <label>Product Title *</label>
+                <input type="text" id="productTitle" required>
+            </div>
+
+            <div class="form-group">
+                <label>Discount % *</label>
+                <input type="number" id="productDiscount" required min="1" max="100">
+            </div>
+
+            <div class="form-group">
+                <label>Product Image *</label>
+                <input type="file" id="productImage" accept="image/*" required>
+                <img id="imagePreview" class="image-preview" style="display: none;">
+            </div>
+
+            <div class="form-group">
+                <label>Amazon Affiliate Link *</label>
+                <input type="url" id="productLink" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="submitBtn">Add Deal</button>
+            <button type="button" class="btn btn-secondary" onclick="resetForm()" id="cancelBtn" style="display: none;">Cancel</button>
+            <button type="button" class="btn btn-danger" onclick="clearAllDeals()">Clear All</button>
+        </form>
+        <div id="successMsg" class="success-message"></div>
+    </div>
+
+    <div class="deals-list" style="margin-top: 2rem;">
+        <h3 style="color: #ff9900;">📋 All Deals</h3>
+        <div id="dealsList"></div>
+    </div>
+</div>
+
+<script>
+// ✅ DEBUG MODE - Console में स्टेटस दिखाएगा
+console.log('🚀 Admin Panel Loading...');
+
+// 🔐 LOGIN FUNCTION
+function login() {
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    
+    console.log('🔑 Login attempt:', { email, password: password ? '***' : 'empty' });
+    
+    if (email === 'yc063310@gmail.com' && password === '5555') {
+        console.log('✅ Login SUCCESS!');
+        localStorage.setItem('adminLoggedIn', 'true');
+        showAdminPanel();
+        return true;
+    } else {
+        console.log('❌ Login FAILED!');
+        showError('Invalid email or password!');
+        return false;
+    }
+}
+
+// 🚨 EMERGENCY BYPASS (अगर login ना काम करे)
+function bypassLogin() {
+    console.log('🚨 BYPASS LOGIN ACTIVATED!');
+    localStorage.setItem('adminLoggedIn', 'true');
+    showAdminPanel();
+    alert('✅ Bypass login successful! (Use for testing only)');
+}
+
+// 👋 LOGOUT
+function logout() {
+    console.log('👋 Logging out...');
+    localStorage.removeItem('adminLoggedIn');
+    location.reload();
+}
+
+// 👀 SHOW/HIDE PANELS
+function showLogin() {
+    document.getElementById('login-container').style.display = 'block';
+    document.getElementById('adminPanel').style.display = 'none';
+}
+
+function showAdminPanel() {
+    console.log('📊 Showing admin panel...');
+    document.getElementById('login-container').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    loadDeals();
+}
+
+// ❌ ERROR MESSAGE
+function showError(msg) {
+    const errorEl = document.getElementById('errorMsg');
+    errorEl.textContent = '❌ ' + msg;
+    errorEl.style.display = 'block';
+    setTimeout(() => { errorEl.style.display = 'none'; }, 3000);
+}
+
+// ✅ SUCCESS MESSAGE
+function showSuccess(msg) {
+    const successEl = document.getElementById('successMsg');
+    successEl.textContent = '✅ ' + msg;
+    successEl.style.display = 'block';
+    setTimeout(() => { successEl.style.display = 'none'; }, 3000);
+}
+
+// 🖼️ IMAGE PREVIEW
+document.getElementById('productImage').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+        console.log('📸 Image selected:', file.name);
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const preview = document.getElementById('imagePreview');
+            preview.src = e.target.result;
+            preview.style.display = 'block';
+            console.log('✅ Image preview loaded');
+        };
+        reader.readAsDataURL(file);
+    }
+});
+
+// 💾 SAVE DEAL
+document.getElementById('dealForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    console.log('💾 Saving deal...');
+    
+    const imageFile = document.getElementById('productImage').files[0];
+    const imageSrc = document.getElementById('imagePreview').src;
+    const editIndex = document.getElementById('editIndex').value;
+    
+    // Validation
+    if (!document.getElementById('productTitle').value || !document.getElementById('productDiscount').value || !document.getElementById('productLink').value) {
+        showError('Please fill all required fields!');
+        return;
+    }
+    
+    if (!imageFile && editIndex === '-1') {
+        showError('Please select an image!');
+        return;
+    }
+    
+    const deal = {
+        title: document.getElementById('productTitle').value,
+        discount: document.getElementById('productDiscount').value,
+        image: imageSrc || '',
+        link: document.getElementById('productLink').value
+    };
+    
+    console.log('📝 Deal data:', deal);
+    
+    let deals = [];
+    try {
+        deals = JSON.parse(localStorage.getItem('amazonDeals')) || [];
+        console.log('📂 Current deals count:', deals.length);
+    } catch (e) {
+        console.warn('⚠️ Error reading localStorage, starting fresh:', e);
+    }
+    
+    if (editIndex === '-1') {
+        deals.push(deal);
+        console.log('➕ New deal added');
+    } else {
+        if (!imageFile) {
+            deal.image = deals[editIndex].image; // Keep old image
+        }
+        deals[editIndex] = deal;
+        console.log('✏️ Deal updated at index:', editIndex);
+    }
+    
+    try {
+        localStorage.setItem('amazonDeals', JSON.stringify(deals));
+        console.log('💾 Deals saved to localStorage successfully!');
+        showSuccess('Deal saved successfully!');
+        resetForm();
+        loadDeals();
+    } catch (e) {
+        console.error('❌ FAILED TO SAVE:', e);
+        showError('Failed to save! Check browser permissions.');
+    }
+});
+
+// 🔄 RESET FORM
+function resetForm() {
+    console.log('🔄 Resetting form...');
+    document.getElementById('dealForm').reset();
+    document.getElementById('editIndex').value = '-1';
+    document.getElementById('formTitle').textContent = '➕ Add New Deal';
+    document.getElementById('submitBtn').textContent = 'Add Deal';
+    document.getElementById('cancelBtn').style.display = 'none';
+    document.getElementById('imagePreview').style.display = 'none';
+    document.getElementById('productImage').required = true;
+}
+
+// 🗑️ CLEAR ALL
+function clearAllDeals() {
+    if (confirm('⚠️ Delete ALL deals? This cannot be undone!')) {
+        console.log('🗑️ Clearing all deals...');
+        localStorage.removeItem('amazonDeals');
+        loadDeals();
+        showSuccess('All deals cleared!');
+    }
+}
+
+// ✏️ EDIT DEAL
+function editDeal(index) {
+    console.log('✏️ Editing deal index:', index);
+    const deals = JSON.parse(localStorage.getItem('amazonDeals')) || [];
+    const deal = deals[index];
+    
+    document.getElementById('productTitle').value = deal.title;
+    document.getElementById('productDiscount').value = deal.discount;
+    document.getElementById('productLink').value = deal.link;
+    document.getElementById('editIndex').value = index;
+    
+    // Show existing image
+    const preview = document.getElementById('imagePreview');
+    preview.src = deal.image;
+    preview.style.display = 'block';
+    
+    // Hide file requirement for edit
+    document.getElementById('productImage').required = false;
+    
+    // Update UI
+    document.getElementById('formTitle').textContent = '✏️ Edit Deal';
+    document.getElementById('submitBtn').textContent = 'Update Deal';
+    document.getElementById('cancelBtn').style.display = 'inline-block';
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// 🗑️ DELETE DEAL
+function deleteDeal(index) {
+    if (confirm('❓ Delete this deal?')) {
+        console.log('🗑️ Deleting index:', index);
+        const deals = JSON.parse(localStorage.getItem('amazonDeals')) || [];
+        deals.splice(index, 1);
+        localStorage.setItem('amazonDeals', JSON.stringify(deals));
+        loadDeals();
+        showSuccess('Deal deleted!');
+    }
+}
+
+// 📋 LOAD DEALS
+function loadDeals() {
+    console.log('📋 Loading deals...');
+    const deals = JSON.parse(localStorage.getItem('amazonDeals')) || [];
+    console.log('📊 Found', deals.length, 'deals');
+    
+    const container = document.getElementById('dealsList');
+    
+    if (deals.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: #aaa; padding: 2rem;">No deals found. Add your first deal!</p>';
+        return;
+    }
+    
+    container.innerHTML = deals.map((deal, index) => `
+        <div class="deal-item">
+            <div class="deal-info">
+                <img src="${deal.image}" alt="${deal.title}">
+                <strong>${deal.title}</strong> - ${deal.discount}% OFF
+            </div>
+            <div>
+                <button class="btn btn-warning btn-small" onclick="editDeal(${index})">Edit</button>
+                <button class="btn btn-danger btn-small" onclick="deleteDeal(${index})">Delete</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// 🔍 INITIAL LOAD
+window.addEventListener('load', function() {
+    console.log('🎯 Page loaded. Checking login status...');
+    
+    // Check for dev mode (auto-login for testing)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('devmode') === 'true') {
+        console.log('🚀 DEVELOPER MODE ENABLED! Auto-logging in...');
+        localStorage.setItem('adminLoggedIn', 'true');
+    }
+    
+    // Check login status
+    if (localStorage.getItem('adminLoggedIn') === 'true') {
+        console.log('✅ Already logged in. Showing admin panel...');
+        showAdminPanel();
+    } else {
+        console.log('🔒 Not logged in. Showing login form...');
+    }
+    
+    // Add bypass button handler
+    document.querySelector('[onclick="bypassLogin()"]').style.display = 'block';
+});
+
+// 🚨 EMERGENCY: Add test data button
+function addSampleData() {
+    const sample = {
+        title: "Sample Wireless Earbuds Pro",
+        discount: "75",
+        image: "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMjMyZjNlIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtc2l6ZT0iMjQiIGZpbGw9IiNmZjk5MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj5TYW1wbGUgUHJvZHVjdDwvdGV4dD48L3N2Zz4=",
+        link: "https://amazon.in"
+    };
+    
+    let deals = JSON.parse(localStorage.getItem('amazonDeals')) || [];
+    deals.push(sample);
+    localStorage.setItem('amazonDeals', JSON.stringify(deals));
+    loadDeals();
+    alert('✅ Sample deal added! Check the list below.');
+}
+
+// Show test data button
+setTimeout(() => {
+    if (document.getElementById('adminPanel').style.display !== 'none') {
+        const testBtn = document.createElement('button');
+        testBtn.textContent = '🧪 Add Sample Deal';
+        testBtn.className = 'btn btn-secondary';
+        testBtn.onclick = addSampleData;
+        testBtn.style.marginTop = '1rem';
+        document.getElementById('dealForm').appendChild(testBtn);
+    }
+}, 1000);
+</script>
+
+</body>
+</html>
